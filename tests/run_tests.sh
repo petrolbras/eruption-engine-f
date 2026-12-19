@@ -42,6 +42,7 @@ run_src test_object_world src/scene/ObjectWorld.cpp
 run_src test_css_classes src/utils/CSSParser.cpp src/utils/AssetVfs.cpp src/core/Project.cpp src/core/Logger.cpp src/core/JobSystem.cpp -pthread -I build/_deps/nlohmann_json-src/include
 run_src test_css_vars src/utils/CSSParser.cpp src/utils/AssetVfs.cpp src/core/Project.cpp src/core/Logger.cpp src/core/JobSystem.cpp -pthread -I build/_deps/nlohmann_json-src/include
 run_src test_shadow_stream
+run_src test_indexed_min_heap
 run_src test_ground_pack src/formats/GroundPack.cpp -I build/_deps/nlohmann_json-src/include
 run_src test_affects src/core/Affects.cpp -I build/_deps/nlohmann_json-src/include
 run_src test_ground_state src/core/GroundState.cpp

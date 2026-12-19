@@ -3,6 +3,7 @@
 // os pontos que se vê em linha reta).
 #include "core/Engine.hpp"
 #include "core/PathClearance.hpp"
+#include "utils/IndexedMinHeap.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -303,8 +304,7 @@ bool Engine::findPath(const Vec3& from, const Vec3& to, float radius, std::vecto
     constexpr float kUnseen = std::numeric_limits<float>::max();
     std::vector<float> g(nodes, kUnseen);
     std::vector<int32_t> came(nodes, -1);
-    std::vector<std::pair<float, int32_t>> open; // heap de minimo por f
-    auto heapLess = [](const std::pair<float, int32_t>& a, const std::pair<float, int32_t>& b) { return a.first > b.first; };
+    IndexedMinHeap<float, int32_t> open(nodes); // heap de minimo por f, com DecreaseKey
     // Origem: o piso de quem sai; dentro de parede vale assim mesmo (sai dela).
     if (!inWindow(sx, sz)) return false;
     size_t start;
@@ -322,16 +322,14 @@ bool Engine::findPath(const Vec3& from, const Vec3& to, float radius, std::vecto
         return segmentHasClearance(ax * step, az * step, bx * step, bz * step, step, wallClearance, base);
     };
     g[start] = 0.0f;
-    open.push_back({h(sx, sz), int32_t(start)});
+    open.insert(h(sx, sz), int32_t(start));
     bool reached = false;
     size_t best = start, expanded = 0;
     float bestH = h(sx, sz);
     while (!open.empty()) {
         if ((++expanded & 255u) == 0 && spentMs() > m_pathBudgetLeftMs) break; // tempo do quadro
-        std::pop_heap(open.begin(), open.end(), heapLess);
-        const auto [f, ni] = open.back();
-        open.pop_back();
-        const size_t n = size_t(ni);
+        const auto entry = open.popMin();
+        const size_t n = size_t(entry.second);
         if (int64_t(n) == target) {
             reached = true;
             break;
@@ -339,7 +337,6 @@ bool Engine::findPath(const Vec3& from, const Vec3& to, float radius, std::vecto
         const int nx = x0 + int(cellOf(n) % size_t(w)), nz = z0 + int(cellOf(n) / size_t(w));
         const float gn = g[n];
         const float yn = floorY[n];
-        if (f - h(nx, nz) > gn + 1e-3f) continue; // entrada velha
         if (h(nx, nz) < bestH) {
             bestH = h(nx, nz);
             best = n;
@@ -366,8 +363,9 @@ bool Engine::findPath(const Vec3& from, const Vec3& to, float radius, std::vecto
                 if (g[m] <= cost) continue;
                 g[m] = cost;
                 came[m] = int32_t(n);
-                open.push_back({cost + h(nx + dx, nz + dz), int32_t(m)});
-                std::push_heap(open.begin(), open.end(), heapLess);
+                const float nf = cost + h(nx + dx, nz + dz);
+                if (open.contains(int32_t(m))) open.decreaseKey(int32_t(m), nf);
+                else open.insert(nf, int32_t(m));
             }
     }
     if (!reached) {
